@@ -16,34 +16,49 @@ extras like sonification, commentary density and haptics.
 
 This is not a WCAG checklist. It is a field playbook distilled from actually
 retrofitting a real-time 3D sports simulator ([cablegoal.com](https://cablegoal.com))
-until a blind accessibility expert confirmed it works — including the bugs only
-a real NVDA user hits (label re-announcement spam, live regions that are
-`display:none` on mobile, slider focus-mode confusion) and the features that
-make an app *good* rather than merely compliant (audio ball tracking with
-pitch = height, commentary density levels, a haptic vocabulary).
+— including the bugs only a real NVDA user hits (label re-announcement spam,
+live regions that are `display:none` on mobile, slider focus-mode confusion)
+and the features that make an app *good* rather than merely compliant (audio
+ball tracking with pitch = height, commentary density levels, a haptic
+vocabulary). It covers screen-reader operability — one part of broader
+WCAG / universell-utforming work, not proof of full conformance.
 
-Thanks to **David Hole** for the public challenge that started this.
+Thanks to accessibility specialist **David Hole** for the public feedback that
+prompted the cablegoal.com retrofit. He tested that site's core flow; this
+general-purpose skill is independently authored and is not presented as his
+endorsement.
 
 ## Use it with Claude Code
 
 ```bash
-git clone https://github.com/MOZARTINOS/screenreader-retrofit.git
 # personal (all projects):
-cp -r screenreader-retrofit ~/.claude/skills/screenreader-retrofit
-# or per-project:
-cp -r screenreader-retrofit your-project/.claude/skills/screenreader-retrofit
+git clone --depth 1 https://github.com/MOZARTINOS/screenreader-retrofit.git ~/.claude/skills/screenreader-retrofit
+rm -rf ~/.claude/skills/screenreader-retrofit/.git
+# or per-project: clone into your-project/.claude/skills/screenreader-retrofit the same way
 ```
 
 Then just ask: *"make this app work with screen readers"* — the skill activates
 automatically, or invoke it explicitly with `/screenreader-retrofit`.
 
-## Use it with Codex, Cursor, Copilot, or any other AI tool
+## Use it with Codex or GitHub Copilot
+
+Both discover skills natively — same clone, different directory:
+
+```bash
+# Codex (personal): ~/.agents/skills/screenreader-retrofit
+# Codex (per-project) and Copilot: .agents/skills/screenreader-retrofit
+```
+
+Explicit invocation in Codex: `$screenreader-retrofit`. Copilot also picks up
+`.github/skills/` and `.claude/skills/`.
+
+## Use it with Cursor, Windsurf, or any other AI tool
 
 The skill is plain Markdown — no runtime, no dependencies.
 
-- **Codex CLI / Cursor / Windsurf**: drop `SKILL.md` into the repo and
-  reference it from `AGENTS.md` (or the tool's rules file):
-  `When making this app accessible, follow SKILL.md in screenreader-retrofit/.`
+- **Cursor / Windsurf**: drop `SKILL.md` into the repo and reference it from
+  the tool's rules file:
+  `When making this app accessible, follow screenreader-retrofit/SKILL.md.`
 - **ChatGPT / Claude.ai / any chat**: paste `SKILL.md` into the conversation
   along with your code, and ask for a retrofit plan phase by phase.
 - **Human developers**: it reads fine as a plain playbook. Start at Phase 0.

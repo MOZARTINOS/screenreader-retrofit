@@ -1,6 +1,6 @@
 ---
 name: screenreader-retrofit
-description: Retrofit an existing website or web app so blind users can complete every core flow with a screen reader (NVDA, VoiceOver, TalkBack, JAWS). Use when asked to make a site accessible, add screen-reader support, fix accessibility for blind users, implement universell utforming (uu/WCAG), or respond to "this doesn't work with VoiceOver" feedback.
+description: Audit and retrofit screen-reader operability in existing websites and web apps so blind users can complete core flows with NVDA, VoiceOver, TalkBack, or JAWS. Use for semantic controls, accessible names and states, live regions, focus management, dialogs, and alternatives to gesture-only interactions. Covers one part of broader WCAG / universell-utforming work — it is not proof of full WCAG conformance or legal compliance.
 ---
 
 # Screen-Reader Retrofit
@@ -21,6 +21,12 @@ get the outcome → act on it (vote/share/retry). In every language the app ship
 "Fully accessible" is not a claim you get to make. Ship a modest note: "tested
 with NVDA + Chrome/Firefox; VoiceOver feedback welcome; known limits: X".
 
+**Scope and authority.** This skill covers screen-reader operability — one slice
+of accessibility. Contrast, zoom/reflow, captions, motion and cognitive
+accessibility need their own passes; never present this work as full WCAG or
+legal (uu/EAA) conformance. And when the user asks for an **audit**, deliver a
+report only — edit code, commit, publish or deploy solely on explicit request.
+
 ## Phase 0 — Recon (read before you write)
 
 1. **Map the core loop** as a numbered flow of user intents, not pages.
@@ -34,9 +40,11 @@ with NVDA + Chrome/Firefox; VoiceOver feedback welcome; known limits: X".
 4. **Note scope constraints.** Minified vendor bundles, giant single-line
    dictionaries, closure-wrapped app code (new JS may have to live INSIDE the
    closure to reach state). Identify what you must never touch.
-5. **Check CSS coupling to heading tags** (`#panel h3 {...}`). If styles key on
-   tag names, do NOT re-level headings — solve duplicate-h1 problems with
-   `aria-hidden` on the decorative copy instead.
+5. **Check CSS coupling to heading tags** (`#panel h3 {...}`). The right fix is
+   to decouple styles from tag names (add a class) and repair the real heading
+   structure. When that is too risky in the codebase at hand, `aria-hidden` on
+   a purely decorative duplicate (e.g. a flashy goal banner that repeats the
+   announced text) is an acceptable legacy fallback — not the default move.
 6. **Find every `outline:none`.** You will restore `:focus-visible` for each.
 
 ## Phase 1 — Semantics (make controls exist)
@@ -45,16 +53,25 @@ with NVDA + Chrome/Firefox; VoiceOver feedback welcome; known limits: X".
   `aria-valuetext` that speaks meaning, not raw numbers — "30 metres per
   second", "2 degrees to the right", not "30" / "2". Verify sign→direction
   empirically before wording left/right.
+- **Native elements first.** When you have the freedom, use `<button>`,
+  `<input type="checkbox">`, `<select>`, `<dialog>` — they bring keyboard and
+  semantics for free. Everything below is for legacy code you can't rebuild.
 - **DIY toggles** (`div.switch`): `role="switch"`, `tabIndex=0`,
   `aria-checked` synced to state, Enter/Space triggers click. Cheaper than
-  rebuilding as `<button>` when app code binds to the div.
-- **State on controls**: `aria-pressed` (toggled buttons, tabs, language
-  pickers, preset chips), `aria-expanded` (collapsible panels — re-sync on
-  resize if breakpoints auto-collapse).
+  rebuilding as `<button>` when existing app code binds to the div.
+- **State on controls**: `aria-pressed` for toggle-style buttons (mutually
+  exclusive pickers like camera/preset/language chips included), and
+  `aria-expanded` for collapsible panels (re-sync on resize if breakpoints
+  auto-collapse). **But if the controls switch visible content panels, they are
+  real tabs** — use the full WAI-ARIA Tabs pattern instead: `role="tablist"` /
+  `role="tab"` + `aria-selected` + `aria-controls`, `role="tabpanel"`, roving
+  tabindex with arrow-key navigation. Don't dress tabs up with `aria-pressed`.
 - **Dialogs**: `role="dialog"` + `aria-labelledby` + `tabindex="-1"`; true
   modals also get `aria-modal="true"` and a focus trap (Phase 3).
-- **Kill the noise**: `aria-hidden="true"` on the 3D canvas, decorative
-  banners, confetti/FX layers, toasts that duplicate announced content.
+- **Kill the noise**: `aria-hidden="true"` on decorative banners, confetti/FX
+  layers, and toasts that duplicate announced content. Hide the 3D canvas only
+  once the announcer layer (Phase 2) actually conveys the same information —
+  hiding it earlier removes information without replacing it.
 - **Boot & failure**: loading status `role="status"`, error box
   `role="alert"` — a WebGL/context crash must be announced, not just painted.
 - **Focus visibility**: `:focus-visible` outlines on buttons, switches, and
@@ -92,16 +109,19 @@ Rules that keep it usable instead of chatty:
   guards (avoid "GOAL!." artifacts).
 - **Never announce continuous values** (per-frame telemetry, mouse-drag
   previews). Announce on discrete commits only.
-- Offer a **"Replay commentary" button** (visually hidden is fine) that
-  re-announces the last outcome + score — live regions are ephemeral; a missed
-  announcement otherwise means restarting the whole flow.
+- Offer a **"Replay commentary" button** that re-announces the last outcome +
+  score — live regions are ephemeral; a missed announcement otherwise means
+  restarting the whole flow. Make it a normal visible button, or at minimum
+  reveal it on `:focus` — an invisible focusable element confuses sighted
+  keyboard users who tab onto "nothing".
 
 ## Phase 3 — Focus management
 
 - **Open panel → move focus into it** (store the invoker on the panel);
   **close → restore focus to the invoker** if it still exists AND is visible —
-  check `getClientRects().length`, not `offsetParent` (fails for
-  `position:fixed`). Fall back to the primary action button.
+  prefer `el.checkVisibility()` where available; else `getClientRects().length`
+  (never `offsetParent`, which fails for `position:fixed`; note ClientRects
+  alone misses `visibility:hidden`). Fall back to the primary action button.
 - **Intro/splash dismissed → focus the primary CTA.**
 - **Escape closes the top-most layer only.** One capture-phase keydown with an
   explicit priority stack (modal → result → panel → settings); defer to
@@ -128,7 +148,12 @@ wrong".
 - Every essential action needs a simple-tap path. Drag, multi-touch and
   hover-only = enhancement, never the only way.
 
-## Phase 5 — Beyond compliance (what makes it genuinely good)
+## Phase 5 — Beyond compliance (conditional — spatial/real-time apps)
+
+This phase fits simulators, games, maps, dashboards with continuously moving
+values — interfaces where *state changes over time and space*. A regular form
+or content site does not need any of it; adding it there is noise. Ask "is
+there a continuous value a sighted user tracks by eye?" — only then proceed.
 
 - **Sonification of continuous state**: map the key moving value to audio —
   pitch = height (log scale, e.g. 180–1000 Hz), stereo pan = lateral position.
